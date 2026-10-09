@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
 import ArgumentParser
+import Command
 import Configuration
 import Logging
 import SystemPackage

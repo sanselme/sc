@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
 import Logging
-import SystemPackage
+public import SystemPackage
 
 /// An invalid configuration value. Reported as a plain `Error: …` with exit code 1, without usage.
-enum ConfigError: Error, Equatable, CustomStringConvertible {
+public enum ConfigError: Error, Equatable, CustomStringConvertible {
   case portOutOfRange(Int)
   case invalidLogLevel(String)
   case unsupportedFileFormat(FilePath)
+}
 
+public extension ConfigError {
   var description: String {
     switch self {
     case .portOutOfRange(let port):

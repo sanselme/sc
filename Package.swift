@@ -11,7 +11,10 @@ let settings: [SwiftSetting] = [
 
 let package = Package(
   name: "demo",
-  platforms: [.macOS(.v15)],
+  platforms: [.macOS(.v15), .iOS(.v18)],
+  products: [
+    .library(name: "Command", targets: ["Command"]),
+  ],
   dependencies: [
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.6.1"),
     .package(
@@ -27,16 +30,25 @@ let package = Package(
       name: "demo",
       dependencies: [
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
+        .target(name: "Command"),
+      ],
+      path: "Sources/Demo",
+      swiftSettings: settings,
+    ),
+    .target(
+      name: "Command",
+      dependencies: [
         .product(name: "Configuration", package: "swift-configuration"),
         .product(name: "Logging", package: "swift-log"),
         .product(name: "SystemPackage", package: "swift-system"),
       ],
-      path: "Sources",
       swiftSettings: settings,
     ),
     .testTarget(
       name: "DemoTests",
-      dependencies: ["demo"],
+      dependencies: [
+        .target(name: "Command"),
+      ],
       path: "Tests",
       swiftSettings: settings,
     ),
