@@ -9,7 +9,7 @@ public import SystemPackage
 public typealias Flags = [AbsoluteConfigKey: ConfigValue]
 
 /// The resolved application configuration, like a struct filled by `viper.Unmarshal`.
-public struct AppConfig: Equatable {
+public struct AppConfig: Equatable, Sendable {
   public static let validPorts = 1...65535
 
   /// Config file extensions and their formats, like `viper.SupportedExts`.
@@ -32,16 +32,14 @@ public struct AppConfig: Equatable {
 
   /// The config file that was read, if any, like `viper.ConfigFileUsed`.
   public var configFile: FilePath?
-
-  public var flags: Flags = [:]
 }
 
 public extension AppConfig {
-  struct Server: Equatable {
+  struct Server: Equatable, Sendable {
     public var port: Int
   }
 
-  struct Log: Equatable {
+  struct Log: Equatable, Sendable {
     public var level: Logger.Level
   }
 
@@ -56,7 +54,7 @@ public extension AppConfig {
   ///     Defaults to `defaultSearchPaths(home:)`.
   ///   - logger: The logger for config access events, at debug level.
   static func load(
-    flags: [AbsoluteConfigKey: ConfigValue],
+    flags: Flags,
     configFile: FilePath?,
     environment: [String: String]? = nil,
     searchPaths: [FilePath]? = nil,
