@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0
-// Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
+  // SPDX-License-Identifier: GPL-3.0
+  // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
 import ArgumentParser
 import Command
@@ -17,16 +17,13 @@ struct Entrypoint: AsyncParsableCommand {
   @OptionGroup var svr: ServerOption
   @OptionGroup var opts: ConfigOption
 
-  // Only flags the user passed, so unset flags don't mask lower-priority sources.
-  var flags: [AbsoluteConfigKey: ConfigValue] = [:]
+  mutating func run() async throws {
+    var logger = Logger(label: "demo")
 
-  mutating func validate() throws {
+    // Only flags the user passed, so unset flags don't mask lower-priority sources.
+    var flags: Flags = [:]
     try svr.validate(flags: &flags)
     try opts.validate(flags: &flags)
-  }
-
-  func run() async throws {
-    var logger = Logger(label: "demo")
 
     let appConfig = try await AppConfig.load(
       flags: flags,
