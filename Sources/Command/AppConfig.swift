@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
 import Foundation
-
 public import Configuration
 public import Logging
 public import SystemPackage
+
+public typealias Flags = [AbsoluteConfigKey: ConfigValue]
 
 /// The resolved application configuration, like a struct filled by `viper.Unmarshal`.
 public struct AppConfig: Equatable {
@@ -31,9 +32,9 @@ public struct AppConfig: Equatable {
 
   /// The config file that was read, if any, like `viper.ConfigFileUsed`.
   public var configFile: FilePath?
-}
 
-// MARK: Public API
+  public var flags: Flags = [:]
+}
 
 public extension AppConfig {
   struct Server: Equatable {

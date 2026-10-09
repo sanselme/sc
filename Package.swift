@@ -29,7 +29,6 @@ let package = Package(
     .executableTarget(
       name: "demo",
       dependencies: [
-        .product(name: "ArgumentParser", package: "swift-argument-parser"),
         .target(name: "Command"),
       ],
       path: "Sources/Demo",
@@ -38,6 +37,7 @@ let package = Package(
     .target(
       name: "Command",
       dependencies: [
+        .product(name: "ArgumentParser", package: "swift-argument-parser"),
         .product(name: "Configuration", package: "swift-configuration"),
         .product(name: "Logging", package: "swift-log"),
         .product(name: "SystemPackage", package: "swift-system"),
