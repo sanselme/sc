@@ -1,0 +1,20 @@
+{
+  "__copyright__": [
+    "SPDX-License-Identifier: Apache-2.0",
+    "Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>"
+  ],
+  "version": 1,
+  "lineLength": 100,
+  "indentation": {
+    "spaces": 2
+  },
+  "maximumBlankLines": 1,
+  "fileScopedDeclarationPrivacy": {
+    "accessLevel": "private"
+  },
+  "rules": {
+    "AlwaysUseLowerCamelCase": true,
+    "NoEmptyLinesOpeningClosingBraces": true,
+    "TypeNamesShouldBeCapitalized": true
+  }
+}
