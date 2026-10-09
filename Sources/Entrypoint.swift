@@ -13,8 +13,26 @@ struct Entrypoint: AsyncParsableCommand {
   @Option(name: .shortAndLong, help: "The server port (default: 8080)")
   var port: Int?
 
-  @Option(name: .shortAndLong, help: "The config file (default: ./config.yaml, if present)")
+  @Option(
+    name: .shortAndLong,
+    help: "The config file (default: first config.{yaml,yml,json} in ., ~/.config/demo, /etc/demo)"
+  )
   var config: String?
+
+  @Option(
+    help: ArgumentHelp(
+      "The log level: \(Logger.Level.allCases.map(\.rawValue).joined(separator: ", ")) (default: info)",
+      valueName: "level"
+    ),
+    transform: { value in
+      // Case-insensitive, like `DEMO_LOG_LEVEL` and the config file.
+      guard let level = Logger.Level(value) else {
+        throw ValidationError(ConfigError.invalidLogLevel(value).description)
+      }
+      return level
+    }
+  )
+  var logLevel: Logger.Level?
 
   func validate() throws {
     if let port, !AppConfig.validPorts.contains(port) {
@@ -26,19 +44,25 @@ struct Entrypoint: AsyncParsableCommand {
       if config.allSatisfy(\.isWhitespace) {
         throw ValidationError("Config file path must not be empty.")
       }
-      if !config.hasSuffix(".yaml") && !config.hasSuffix(".yml") {
-        throw ValidationError("Config file must be a .yaml or .yml file, got '\(config)'.")
+      guard let ext = FilePath(config).extension, AppConfig.supportedExtensions.contains(ext)
+      else {
+        throw ValidationError(
+          "Config file must end in .\(AppConfig.supportedExtensions.joined(separator: ", .")), got '\(config)'."
+        )
       }
     }
   }
 
   func run() async throws {
-    let logger = Logger(label: "demo")
+    var logger = Logger(label: "demo")
 
     // Only flags the user passed, so unset flags don't mask lower-priority sources.
     var flags: [AbsoluteConfigKey: ConfigValue] = [:]
     if let port {
       flags["server.port"] = ConfigValue(.int(port), isSecret: false)
+    }
+    if let logLevel {
+      flags["log.level"] = ConfigValue(.string(logLevel.rawValue), isSecret: false)
     }
 
     let appConfig = try await AppConfig.load(
@@ -46,6 +70,11 @@ struct Entrypoint: AsyncParsableCommand {
       configFile: config.map { FilePath($0) },
       logger: logger,
     )
+    logger.logLevel = appConfig.log.level
+
+    if let configFile = appConfig.configFile {
+      logger.info("Using config file", metadata: ["path": "\(configFile)"])
+    }
     logger.info("Starting server", metadata: ["port": "\(appConfig.server.port)"])
   }
 }

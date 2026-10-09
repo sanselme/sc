@@ -18,7 +18,7 @@ let package = Package(
     .package(
       url: "https://github.com/apple/swift-configuration",
       from: "1.2.2",
-      traits: ["Logging", "YAML"],
+      traits: ["JSON", "Logging", "YAML"],
     ),
     .package(url: "https://github.com/apple/swift-log", from: "1.6.3"),
     .package(url: "https://github.com/apple/swift-system", from: "1.5.0"),
