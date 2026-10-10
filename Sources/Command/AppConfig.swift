@@ -58,7 +58,7 @@ public extension AppConfig {
     configFile: FilePath?,
     environment: [String: String]? = nil,
     searchPaths: [FilePath]? = nil,
-    logger: Logger
+    logger: Logger,
   ) async throws -> AppConfig {
     let environment = environment ?? ProcessInfo.processInfo.environment
     let file =
