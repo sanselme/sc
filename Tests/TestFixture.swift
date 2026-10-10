@@ -1,6 +1,6 @@
-import SystemPackage
-import Foundation
 import Command
+import Foundation
+import SystemPackage
 
 /// A test fixture with its own temporary directory, removed after each test.
 ///

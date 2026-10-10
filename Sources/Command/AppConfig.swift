@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0
 // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
-import Foundation
 public import Configuration
+import Foundation
 public import Logging
 public import SystemPackage
 

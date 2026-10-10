@@ -17,6 +17,7 @@
   "rules": {
     "AlwaysUseLowerCamelCase": true,
     "NoEmptyLinesOpeningClosingBraces": true,
+    "OrderedImports": true,
     "TypeNamesShouldBeCapitalized": true
   }
 }

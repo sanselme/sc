@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0
 // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
-import Configuration
 public import ArgumentParser
+import Configuration
 
 public struct ServerOption: AsyncParsableCommand {
   @Option(name: .shortAndLong, help: "The server port (default: 8080)")
