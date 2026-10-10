@@ -1,6 +1,6 @@
 {
   "__copyright__": [
-    "SPDX-License-Identifier: Apache-2.0",
+    "SPDX-License-Identifier: GPL-3.0",
     "Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>"
   ],
   "version": 1,
@@ -9,6 +9,8 @@
     "spaces": 2
   },
   "maximumBlankLines": 1,
+  "multiElementCollectionTrailingCommas": true,
+  "multilineTrailingCommaBehavior": "alwaysUsed",
   "fileScopedDeclarationPrivacy": {
     "accessLevel": "private"
   },
