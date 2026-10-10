@@ -30,7 +30,7 @@ actions:
       display_name: pre-commit
       description: Run hooks from .pre-commit-config.yaml
       runtime: python
-      packages_file: ${workspace}/.trunk/requirements.txt
+      packages_file: ${workspace}/.trunk/pre-commit-requirements.txt
       run: pre-commit run
       triggers:
         - git_hooks: [pre-commit]
