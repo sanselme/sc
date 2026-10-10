@@ -12,15 +12,19 @@ public struct ServerOption: AsyncParsableCommand {
 }
 
 public extension ServerOption {
-  func validate(flags: inout Flags) throws {
+  func validate() throws {
     if let port, !AppConfig.validPorts.contains(port) {
       throw ValidationError(
         "Port must be between \(AppConfig.validPorts.lowerBound) and \(AppConfig.validPorts.upperBound), got \(port)."
       )
     }
+  }
 
+  func flags() -> Flags {
+    var flags: Flags = [:]
     if let port {
       flags["server.port"] = ConfigValue(.int(port), isSecret: false)
     }
+    return flags
   }
 }

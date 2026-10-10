@@ -1,5 +1,5 @@
-  // SPDX-License-Identifier: GPL-3.0
-  // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
+// SPDX-License-Identifier: GPL-3.0
+// Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
 import ArgumentParser
 import Command
@@ -20,21 +20,16 @@ struct Entrypoint: AsyncParsableCommand {
   mutating func run() async throws {
     var logger = Logger(label: "demo")
 
-    // Only flags the user passed, so unset flags don't mask lower-priority sources.
-    var flags: Flags = [:]
-    try svr.validate(flags: &flags)
-    try opts.validate(flags: &flags)
+    var flags: Flags = svr.flags()
+    flags.merge(opts.flags()) { _, new in new }
 
     let appConfig = try await AppConfig.load(
       flags: flags,
       configFile: opts.config.map { FilePath($0) },
       logger: logger,
     )
-    logger.logLevel = appConfig.log.level
 
-    if let configFile = appConfig.configFile {
-      logger.info("Using config file", metadata: ["path": "\(configFile)"])
-    }
+    logger.logLevel = appConfig.log.level
     logger.info("Starting server", metadata: ["port": "\(appConfig.server.port)"])
   }
 }

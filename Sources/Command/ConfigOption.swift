@@ -32,21 +32,25 @@ public struct ConfigOption: AsyncParsableCommand {
 }
 
 public extension ConfigOption {
-  func validate(flags: inout Flags) throws {
+  func validate() throws {
     if let config {
       if config.allSatisfy(\.isWhitespace) {
         throw ValidationError("Config file path must not be empty.")
       }
       guard let ext = FilePath(config).extension, AppConfig.supportedExtensions.contains(ext)
-              else {
+      else {
         throw ValidationError(
           "Config file must end in .\(AppConfig.supportedExtensions.joined(separator: ", .")), got '\(config)'."
         )
       }
     }
+  }
 
+  func flags() -> Flags {
+    var flags: Flags = [:]
     if let logLevel {
       flags["log.level"] = ConfigValue(.string(logLevel.rawValue), isSecret: false)
     }
+    return flags
   }
 }

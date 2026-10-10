@@ -62,25 +62,30 @@ public extension AppConfig {
   ) async throws -> AppConfig {
     let environment = environment ?? ProcessInfo.processInfo.environment
     let file =
-    configFile
-    ?? findConfigFile(in: searchPaths ?? defaultSearchPaths(home: environment["HOME"]))
+      configFile ?? findConfigFile(in: searchPaths ?? defaultSearchPaths(home: environment["HOME"]))
 
     var providers: [any ConfigProvider] = [
       InMemoryProvider(values: flags),
       EnvironmentVariablesProvider(environmentVariables: environment).prefixKeys(with: envPrefix),
     ]
+
     if let file {
       providers.append(try await fileProvider(at: file))
     }
     providers.append(InMemoryProvider(values: defaults))
 
-      // The log level is itself configurable, so resolve it before reporting config access.
+    // The log level is itself configurable, so resolve it before reporting config access.
     var accessLogger = logger
     accessLogger.logLevel = try logLevel(from: ConfigReader(providers: providers))
+    if let file {
+      accessLogger.info("Using config file", metadata: ["path": "\(file)"])
+    }
+
     let reader = ConfigReader(
       providers: providers,
       accessReporter: AccessLogger(logger: accessLogger),
     )
+
     return try AppConfig(reader: reader, configFile: file)
   }
 }
