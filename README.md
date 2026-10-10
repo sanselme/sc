@@ -10,10 +10,14 @@ and configuration. It uses:
 Use it to look up how a cobra/viper feature maps to Swift, where it's implemented here, and the
 gotchas that aren't obvious from either library's docs.
 
+The code is split into a reusable `Command` library (configuration loading and the shared option
+groups) and a thin `demo` executable that wires them together.
+
 ## Table of contents
 
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
+- [Project layout](#project-layout)
 - [Configuration](#configuration)
 - [Mapping](#mapping)
 - [Implementation checklist](#implementation-checklist)
@@ -39,6 +43,22 @@ DEMO_SERVER_PORT=7000 swift run demo    # env overrides the file
 swift run demo -p 9000 --log-level debug
 swift test
 ```
+
+## Project layout
+
+The package has one library product, `Command`, and one executable, `demo`. The executable holds
+only the `@main` command. Everything that decides what the config is lives in the library, so
+another executable (or a test) can reuse it.
+
+| Target      | Kind       | Path                                | Contents                                                                              |
+| ----------- | ---------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `Command`   | Library    | [Sources/Command/](Sources/Command) | `AppConfig`, `ConfigError`, and the `ServerOption` and `ConfigOption` groups          |
+| `demo`      | Executable | [Sources/Demo/](Sources/Demo)       | `Entrypoint`, the `@main` command that merges the flags and calls `AppConfig.load`    |
+| `DemoTests` | Tests      | [Tests/](Tests)                     | Swift Testing suites that use `@testable import Command` and a `TempDirectoryFixture` |
+
+The public API of `Command` is `AppConfig`, `AppConfig.load`, the `Flags` typealias, `ConfigError`,
+`ServerOption` and `ConfigOption`. Helpers such as `findConfigFile(in:)`, `fileProvider(at:)` and
+`defaults` are internal, and the tests reach them with `@testable import`.
 
 ## Configuration
 
@@ -70,24 +90,24 @@ the file, `DEMO_SERVER_PORT=7000` gives 7000 and `-p 9000` gives 9000.
 
 ## Mapping
 
-| cobra / viper                                                | Swift                                                                                 | Where                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `cobra.Command`                                              | `AsyncParsableCommand`                                                                | [Entrypoint.swift](Sources/Entrypoint.swift)                     |
-| `Flags().IntP("port", "p", …)`                               | `@Option(name: .shortAndLong) var port: Int?`                                         | [Entrypoint.swift](Sources/Entrypoint.swift)                     |
-| `Args` / `PreRunE` validation                                | `func validate() throws`                                                              | [Entrypoint.swift](Sources/Entrypoint.swift)                     |
-| `Version`, help, `completion` command                        | Built in: `--version`, `--help`, `--generate-completion-script <shell>`               | ArgumentParser                                                   |
-| `viper.BindPFlag`                                            | Put flags the user passed into an `InMemoryProvider`, first in the list               | `run()` in [Entrypoint.swift](Sources/Entrypoint.swift)          |
-| `viper.SetEnvPrefix` + `AutomaticEnv` + key replacer `.`→`_` | `EnvironmentVariablesProvider().prefixKeys(with: "demo")`                             | `AppConfig.load`                                                 |
-| `viper.SetConfigFile(path)`                                  | `FileProvider` with `allowMissing: false`                                             | `AppConfig.fileProvider(at:)`                                    |
-| `SetConfigName` + `AddConfigPath` + `ReadInConfig`           | `AppConfig.findConfigFile(in:)` over `defaultSearchPaths(home:)`                      | [AppConfig.swift](Sources/AppConfig.swift)                       |
-| `SetConfigType` / `SupportedExts`                            | Choose `YAMLSnapshot` or `JSONSnapshot` from the extension                            | `AppConfig.fileProvider(at:)`                                    |
-| `viper.SetDefault`                                           | `InMemoryProvider(values: AppConfig.defaults)`, last in the list                      | [AppConfig.swift](Sources/AppConfig.swift)                       |
-| `viper.Unmarshal(&cfg)`                                      | A typed `AppConfig` with `init(reader:configFile:)`, which reads and checks every key | [AppConfig.swift](Sources/AppConfig.swift)                       |
-| `viper.ConfigFileUsed()`                                     | `AppConfig.configFile`                                                                | [AppConfig.swift](Sources/AppConfig.swift)                       |
-| `"Using config file:"` message from the cobra template       | `logger.info("Using config file", …)`                                                 | `run()` in [Entrypoint.swift](Sources/Entrypoint.swift)          |
-| `cmd.SilenceUsage = true`                                    | Throw `ConfigError`, not `ValidationError`, for config errors                         | [ConfigError.swift](Sources/ConfigError.swift)                   |
-| `viper.Reset()` in tests                                     | Pass `environment:` and `searchPaths:` to `AppConfig.load`                            | [DemoTests.swift](Tests/DemoTests.swift)                         |
-| `viper.WatchConfig` + `OnConfigChange`                       | `ReloadingFileProvider` + `watchSnapshot`, run in a `ServiceGroup`                    | **Not implemented**, see [below](#implementing-viperwatchconfig) |
+| cobra / viper                                                | Swift                                                                                 | Where                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cobra.Command`                                              | `AsyncParsableCommand`                                                                | [Entrypoint.swift](Sources/Demo/Entrypoint.swift)                                                                  |
+| `Flags().IntP("port", "p", …)`                               | `@Option(name: .shortAndLong) var port: Int?`                                         | [ServerOption.swift](Sources/Command/ServerOption.swift)                                                           |
+| `Args` / `PreRunE` validation                                | `func validate() throws` on each option group                                         | [ServerOption.swift](Sources/Command/ServerOption.swift), [ConfigOption.swift](Sources/Command/ConfigOption.swift) |
+| `Version`, help, `completion` command                        | Built in: `--version`, `--help`, `--generate-completion-script <shell>`               | ArgumentParser                                                                                                     |
+| `viper.BindPFlag`                                            | `flags()` on each option group, loaded into an `InMemoryProvider` first in the list   | `run()` in [Entrypoint.swift](Sources/Demo/Entrypoint.swift) and `AppConfig.load`                                  |
+| `viper.SetEnvPrefix` + `AutomaticEnv` + key replacer `.`→`_` | `EnvironmentVariablesProvider().prefixKeys(with: "demo")`                             | `AppConfig.load`                                                                                                   |
+| `viper.SetConfigFile(path)`                                  | `FileProvider` with `allowMissing: false`                                             | `AppConfig.fileProvider(at:)`                                                                                      |
+| `SetConfigName` + `AddConfigPath` + `ReadInConfig`           | `AppConfig.findConfigFile(in:)` over `defaultSearchPaths(home:)`                      | [AppConfig.swift](Sources/Command/AppConfig.swift)                                                                 |
+| `SetConfigType` / `SupportedExts`                            | Choose `YAMLSnapshot` or `JSONSnapshot` from the extension                            | `AppConfig.fileProvider(at:)`                                                                                      |
+| `viper.SetDefault`                                           | `InMemoryProvider(values: AppConfig.defaults)`, last in the list                      | [AppConfig.swift](Sources/Command/AppConfig.swift)                                                                 |
+| `viper.Unmarshal(&cfg)`                                      | A typed `AppConfig` with `init(reader:configFile:)`, which reads and checks every key | [AppConfig.swift](Sources/Command/AppConfig.swift)                                                                 |
+| `viper.ConfigFileUsed()`                                     | `AppConfig.configFile`                                                                | [AppConfig.swift](Sources/Command/AppConfig.swift)                                                                 |
+| `"Using config file:"` message from the cobra template       | `logger.info("Using config file", …)`                                                 | `AppConfig.load`                                                                                                   |
+| `cmd.SilenceUsage = true`                                    | Throw `ConfigError`, not `ValidationError`, for config errors                         | [ConfigError.swift](Sources/Command/ConfigError.swift)                                                             |
+| `viper.Reset()` in tests                                     | Pass `environment:` and `searchPaths:` to `AppConfig.load`                            | [DemoTests.swift](Tests/DemoTests.swift)                                                                           |
+| `viper.WatchConfig` + `OnConfigChange`                       | `ReloadingFileProvider` + `watchSnapshot`, run in a `ServiceGroup`                    | **Not implemented**, see [below](#implementing-viperwatchconfig)                                                   |
 
 ## Implementation checklist
 
@@ -96,9 +116,10 @@ implemented in this repo.
 
 ### 1. Pass only the flags the user actually set
 
-Declare every config flag as an optional (`Int?`, `String?`), not with a default value. Put only
-the non-`nil` ones into the flag dictionary. A flag default such as `var port = 8080` would
-always win and hide the env var and the config file. Show the default in the help text instead:
+Declare every config flag as an optional (`Int?`, `String?`), not with a default value. Give each
+option group a `flags()` method that puts only the non-`nil` ones into a `Flags` dictionary, and
+merge the groups in `run()`. A flag default such as `var port = 8080` would always win and hide the
+env var and the config file. Show the default in the help text instead:
 `help: "The server port (default: 8080)"`.
 
 ### 2. Keep defaults in one place
@@ -126,13 +147,14 @@ camelCase part like `readTimeout` becomes `READ_TIMEOUT`.
 
 swift-configuration has a separate file reader for each format, picked with a type
 (`FileProvider<YAMLSnapshot>`, `FileProvider<JSONSnapshot>`), so switch on `path.extension`.
-Check the same list of extensions in `validate()` so a bad `--config` fails as a usage error.
+Check the same list of extensions (`AppConfig.supportedExtensions`) in `ConfigOption.validate()`
+so a bad `--config` fails as a usage error.
 
 ### 6. Load into a typed config and check it once
 
 `AppConfig.init(reader:configFile:)` is the only place keys are read and checked. Do the checks
-there, not in `validate()`, because values from env vars and the file never go through
-`validate()`. Keep `validate()` for flag-only checks that should print usage.
+there, not in the option groups' `validate()`, because values from env vars and the file never go
+through `validate()`. Keep `validate()` for flag-only checks that should print usage.
 
 ### 7. Separate usage errors from config errors
 
@@ -158,14 +180,19 @@ test, so this runs after every test.
 
 ## Gotchas
 
-- **Listing features replaces the defaults.** swift-configuration turns on `JSON` by default,
-  but passing `traits: [...]` in `Package.swift` replaces that list, so include `"JSON"` yourself.
+- **Listing traits replaces the defaults.** swift-configuration turns on `JSON` by default, but
+  passing `traits: [...]` in `Package.swift` replaces that list. Include `.defaults` (as this
+  package does) or name `"JSON"` yourself.
 - **`MemberImportVisibility` needs direct dependencies.** `import Logging` fails unless
-  `swift-log` is listed as a direct dependency, even though swift-configuration already pulls it
-  in.
+  `swift-log` is listed as a direct dependency of the target that imports it, even though
+  swift-configuration already pulls it in. List each library on the `Command` target, not just on
+  `demo`.
+- **A library's imports must be `public` when its public API uses them.** With
+  `InternalImportsByDefault`, `AppConfig` needs `public import Configuration`, `public import Logging`
+  and `public import SystemPackage` because they appear in its public properties and methods.
 - **Don't make library types flag types.** Making `Logger.Level` conform to
-  `ExpressibleByArgument` requires a public conformance. With `InternalImportsByDefault` that
-  needs `public import ArgumentParser`. Parse with `@Option(transform:)` instead.
+  `ExpressibleByArgument` would add a public conformance to a type this package doesn't own.
+  Parse with `@Option(transform:)` instead, as `ConfigOption` does.
 - **`FilePath` isn't created from a `String` variable automatically.** A string literal converts
   on its own, but a variable needs `FilePath(string)`.
 - **Keys are case-sensitive.** viper lowercases every key. swift-configuration doesn't, so
@@ -175,14 +202,14 @@ test, so this runs after every test.
 
 ## Not yet implemented
 
-| cobra / viper                          | How to do it in Swift                                                                                                                                                                                                           |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `WatchConfig` / `OnConfigChange`       | See [below](#implementing-viperwatchconfig).                                                                                                                                                                                    |
-| Subcommands (`demo serve`)             | `CommandConfiguration(subcommands: [Serve.self])`. Put shared flags such as `--config` and `--log-level` in a `ParsableArguments` struct and include it in each command with `@OptionGroup`, as cobra's `PersistentFlags` does. |
-| `viper.Set` (override at runtime)      | Put a `MutableInMemoryProvider` first in the provider list and call `setValue(_:forKey:)` on it.                                                                                                                                |
-| `viper.IsSet`                          | Check `reader.string(forKey:) != nil` on a reader without the defaults provider.                                                                                                                                                |
-| Remote key/value stores (etcd, Consul) | Write a custom `ConfigProvider`.                                                                                                                                                                                                |
-| More formats (TOML, HCL, `.env`)       | Plist works with the `PropertyList` feature and `EnvironmentVariablesProvider(environmentFilePath:)` reads `.env` files. TOML and HCL need a custom `FileConfigSnapshot`.                                                       |
+| cobra / viper                          | How to do it in Swift                                                                                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WatchConfig` / `OnConfigChange`       | See [below](#implementing-viperwatchconfig).                                                                                                                                                                     |
+| Subcommands (`demo serve`)             | `CommandConfiguration(subcommands: [Serve.self])`. `--config` and `--log-level` are already shared through `ConfigOption`. Include it in each subcommand with `@OptionGroup`, as cobra's `PersistentFlags` does. |
+| `viper.Set` (override at runtime)      | Put a `MutableInMemoryProvider` first in the provider list and call `setValue(_:forKey:)` on it.                                                                                                                 |
+| `viper.IsSet`                          | Check `reader.string(forKey:) != nil` on a reader without the defaults provider.                                                                                                                                 |
+| Remote key/value stores (etcd, Consul) | Write a custom `ConfigProvider`.                                                                                                                                                                                 |
+| More formats (TOML, HCL, `.env`)       | Plist works with the `PropertyList` feature and `EnvironmentVariablesProvider(environmentFilePath:)` reads `.env` files. TOML and HCL need a custom `FileConfigSnapshot`.                                        |
 
 ## Implementing viper.WatchConfig
 
@@ -213,14 +240,15 @@ In both libraries:
 #### 1. Turn on reloading and add swift-service-lifecycle
 
 The `Reloading` feature also turns on `Logging`. Under `MemberImportVisibility`,
-`ServiceLifecycle` must be listed as a direct dependency.
+`ServiceLifecycle` must be listed as a direct dependency of each target that imports it: `Command`
+for the watcher service, `demo` for the `ServiceGroup`.
 
 ```swift
 // Package.swift
 .package(
   url: "https://github.com/apple/swift-configuration",
   from: "1.2.2",
-  traits: ["JSON", "Logging", "Reloading", "YAML"],
+  traits: [.defaults, "Logging", "Reloading", "YAML"],
 ),
 .package(url: "https://github.com/swift-server/swift-service-lifecycle", from: "2.0.0"),
 // target dependencies:
@@ -229,8 +257,8 @@ The `Reloading` feature also turns on `Logging`. Under `MemberImportVisibility`,
 
 #### 2. Add a setting that turns watching on
 
-Like viper apps that call `WatchConfig()` conditionally, add `--watch-config` /
-`DEMO_CONFIG_WATCH` / `config.watch`, plus `config.pollInterval`. Watching only makes sense when
+Like viper apps that call `WatchConfig()` conditionally, add `--watch-config` (in
+`ConfigOption`) / `DEMO_CONFIG_WATCH` / `config.watch`, plus `config.pollInterval`. Watching only makes sense when
 a config file was found.
 
 #### 3. Use the reloading reader when watching
@@ -303,7 +331,7 @@ struct ConfigWatcher: Service {
 
 #### 7. Run everything in a ServiceGroup
 
-Run the services in place of returning from `run()`:
+In `Entrypoint.run()`, run the services in place of returning:
 
 ```swift
 var services: [any Service] = [server, ConfigWatcher(...)]
@@ -333,8 +361,8 @@ Format and lint with the toolchain's `swift format`, which reads [.swift-format]
 (2-space indent, 100-column lines). Run the tests before committing:
 
 ```sh
-swift format -i Sources/*.swift Tests/*.swift Package.swift
-swift format lint Sources/*.swift Tests/*.swift Package.swift
+swift format -i -r Sources Tests Package.swift
+swift format lint -r Sources Tests Package.swift
 swift test
 ```
 
