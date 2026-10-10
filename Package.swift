@@ -13,7 +13,7 @@ let package = Package(
   name: "demo",
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
-    .library(name: "Command", targets: ["Command"]),
+    .library(name: "Command", targets: ["Command"])
   ],
   dependencies: [
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.6.1"),
@@ -29,7 +29,7 @@ let package = Package(
     .executableTarget(
       name: "demo",
       dependencies: [
-        .target(name: "Command"),
+        .target(name: "Command")
       ],
       path: "Sources/Demo",
       swiftSettings: settings,
@@ -47,7 +47,7 @@ let package = Package(
     .testTarget(
       name: "DemoTests",
       dependencies: [
-        .target(name: "Command"),
+        .target(name: "Command")
       ],
       path: "Tests",
       swiftSettings: settings,
