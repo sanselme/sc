@@ -1,25 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0
 // Copyright (c) 2026 Schubert Anselme <schubert@anselm.es>
 
-public import Configuration
+import Configuration
 import Foundation
-public import Logging
-public import SystemPackage
-
-public typealias Flags = [AbsoluteConfigKey: ConfigValue]
+import Logging
+import SystemPackage
 
 /// The resolved application configuration, like a struct filled by `viper.Unmarshal`.
-public struct AppConfig: Equatable, Sendable {
-  public static let validPorts = 1...65535
+struct AppConfig: Equatable {
+  static let validPorts = 1...65535
 
-  /// Config file extensions and their formats, like `viper.SupportedExts`.
-  public static let supportedExtensions = ["yaml", "yml", "json"]
-
-  /// The prefix for environment variables, like `viper.SetEnvPrefix`: `server.port` → `DEMO_SERVER_PORT`.
-  static let envPrefix: ConfigKey = "demo"
+  /// The prefix for environment variables, like `viper.SetEnvPrefix`: `server.port` → `SC_SERVER_PORT`.
+  static let envPrefix: ConfigKey = "sc"
 
   /// The config file name searched for when `--config` isn't passed, like `viper.SetConfigName`.
   static let configName = "config"
+
+  /// Config file extensions and their formats, like `viper.SupportedExts`.
+  static let supportedExtensions = ["yaml", "yml", "json"]
 
   /// Values used when no other source sets a key, like `viper.SetDefault`.
   static let defaults: [AbsoluteConfigKey: ConfigValue] = [
@@ -27,20 +25,21 @@ public struct AppConfig: Equatable, Sendable {
     "log.level": ConfigValue(.string(Logger.Level.info.rawValue), isSecret: false),
   ]
 
-  public var server: Server
-  public var log: Log
+  var server: Server
+  var log: Log
 
   /// The config file that was read, if any, like `viper.ConfigFileUsed`.
-  public var configFile: FilePath?
-}
+  var configFile: FilePath?
 
-public extension AppConfig {
-  struct Server: Equatable, Sendable {
-    public var port: Int
-  }
-
-  struct Log: Equatable, Sendable {
-    public var level: Logger.Level
+  /// Reads and validates every key from `reader`.
+  init(reader: ConfigReader, configFile: FilePath?) throws {
+    let port = try reader.requiredInt(forKey: "server.port")
+    guard Self.validPorts.contains(port) else {
+      throw ConfigError.portOutOfRange(port)
+    }
+    server = Server(port: port)
+    log = Log(level: try Self.logLevel(from: reader))
+    self.configFile = configFile
   }
 
   /// Layers the sources (highest priority first): flags, environment, config file, defaults.
@@ -54,21 +53,21 @@ public extension AppConfig {
   ///     Defaults to `defaultSearchPaths(home:)`.
   ///   - logger: The logger for config access events, at debug level.
   static func load(
-    flags: Flags,
+    flags: [AbsoluteConfigKey: ConfigValue],
     configFile: FilePath?,
     environment: [String: String]? = nil,
     searchPaths: [FilePath]? = nil,
-    logger: Logger,
+    logger: Logger
   ) async throws -> AppConfig {
     let environment = environment ?? ProcessInfo.processInfo.environment
     let file =
-      configFile ?? findConfigFile(in: searchPaths ?? defaultSearchPaths(home: environment["HOME"]))
+      configFile
+      ?? findConfigFile(in: searchPaths ?? defaultSearchPaths(home: environment["HOME"]))
 
     var providers: [any ConfigProvider] = [
       InMemoryProvider(values: flags),
       EnvironmentVariablesProvider(environmentVariables: environment).prefixKeys(with: envPrefix),
     ]
-
     if let file {
       providers.append(try await fileProvider(at: file))
     }
@@ -77,40 +76,20 @@ public extension AppConfig {
     // The log level is itself configurable, so resolve it before reporting config access.
     var accessLogger = logger
     accessLogger.logLevel = try logLevel(from: ConfigReader(providers: providers))
-    if let file {
-      accessLogger.info("Using config file", metadata: ["path": "\(file)"])
-    }
-
     let reader = ConfigReader(
       providers: providers,
       accessReporter: AccessLogger(logger: accessLogger),
     )
-
     return try AppConfig(reader: reader, configFile: file)
-  }
-}
-
-// MARK: Internal API
-
-extension AppConfig {
-  /// Reads and validates every key from `reader`.
-  init(reader: ConfigReader, configFile: FilePath?) throws {
-    let port = try reader.requiredInt(forKey: "server.port")
-    guard Self.validPorts.contains(port) else {
-      throw ConfigError.portOutOfRange(port)
-    }
-    server = Server(port: port)
-    log = Log(level: try Self.logLevel(from: reader))
-    self.configFile = configFile
   }
 
   /// The directories searched for a config file, highest priority first.
   static func defaultSearchPaths(home: String?) -> [FilePath] {
     var paths: [FilePath] = ["."]
     if let home {
-      paths.append(FilePath(home).appending([".config", "demo"]))
+      paths.append(FilePath(home).appending([".config", "sc"]))
     }
-    paths.append("/etc/demo")
+    paths.append("/etc/sc")
     return paths
   }
 
@@ -140,9 +119,17 @@ extension AppConfig {
   }
 }
 
-// MARK: Private API
+extension AppConfig {
+  struct Server: Equatable {
+    var port: Int
+  }
 
-private extension AppConfig {
+  struct Log: Equatable {
+    var level: Logger.Level
+  }
+}
+
+fileprivate extension AppConfig {
   static func logLevel(from reader: ConfigReader) throws -> Logger.Level {
     let value = try reader.requiredString(forKey: "log.level")
     guard let level = Logger.Level(value) else {

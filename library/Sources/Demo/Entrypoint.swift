@@ -10,7 +10,7 @@ import SystemPackage
 @main
 struct Entrypoint: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "demo",
+    commandName: "sc",
     version: "0.1.0",
   )
 
@@ -18,7 +18,7 @@ struct Entrypoint: AsyncParsableCommand {
   @OptionGroup var opts: ConfigOption
 
   mutating func run() async throws {
-    var logger = Logger(label: "demo")
+    var logger = Logger(label: "sc")
 
     var flags: Flags = svr.flags()
     flags.merge(opts.flags()) { _, new in new }

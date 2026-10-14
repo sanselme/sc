@@ -9,7 +9,7 @@ import System
 public struct ConfigOption: AsyncParsableCommand {
   @Option(
     name: .shortAndLong,
-    help: "The config file (default: first config.{yaml,yml,json} in ., ~/.config/demo, /etc/demo)",
+    help: "The config file (default: first config.{yaml,yml,json} in ., ~/.config/sc, /etc/sc)",
   )
   public var config: String?
 
@@ -19,7 +19,7 @@ public struct ConfigOption: AsyncParsableCommand {
       valueName: "level",
     ),
     transform: { value in
-      // Case-insensitive, like `DEMO_LOG_LEVEL` and the config file.
+      // Case-insensitive, like `SC_LOG_LEVEL` and the config file.
       guard let level = Logger.Level(value) else {
         throw ValidationError(ConfigError.invalidLogLevel(value).description)
       }

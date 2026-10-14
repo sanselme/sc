@@ -9,7 +9,7 @@ import Testing
 
 @testable import Command
 
-let logger = Logger(label: "demo-tests")
+let logger = Logger(label: "sc-tests")
 
 @Suite final class Precedence: TempDirectoryFixture {
   @Test func defaultWhenNothingIsSet() async throws {
@@ -26,7 +26,7 @@ let logger = Logger(label: "demo-tests")
 
   @Test func environmentOverridesFile() async throws {
     let file = try file("config.yaml", "server:\n  port: 443\n")
-    let config = try await load(environment: ["DEMO_SERVER_PORT": "7000"], file: file)
+    let config = try await load(environment: ["SC_SERVER_PORT": "7000"], file: file)
     #expect(config.server.port == 7000)
   }
 
@@ -34,7 +34,7 @@ let logger = Logger(label: "demo-tests")
     let file = try file("config.yaml", "server:\n  port: 443\n")
     let config = try await load(
       flags: ["server.port": ConfigValue(.int(9000), isSecret: false)],
-      environment: ["DEMO_SERVER_PORT": "7000"],
+      environment: ["SC_SERVER_PORT": "7000"],
       file: file,
     )
     #expect(config.server.port == 9000)
@@ -52,20 +52,20 @@ let logger = Logger(label: "demo-tests")
   }
 
   @Test func environmentIsCaseInsensitive() async throws {
-    #expect(try await load(environment: ["DEMO_LOG_LEVEL": "DEBUG"]).log.level == .debug)
+    #expect(try await load(environment: ["SC_LOG_LEVEL": "DEBUG"]).log.level == .debug)
   }
 
   @Test func flagOverridesEnvironment() async throws {
     let config = try await load(
       flags: ["log.level": ConfigValue(.string("trace"), isSecret: false)],
-      environment: ["DEMO_LOG_LEVEL": "error"],
+      environment: ["SC_LOG_LEVEL": "error"],
     )
     #expect(config.log.level == .trace)
   }
 
   @Test func invalidLevelFails() async throws {
     await #expect(throws: ConfigError.invalidLogLevel("loud")) {
-      try await self.load(environment: ["DEMO_LOG_LEVEL": "loud"])
+      try await self.load(environment: ["SC_LOG_LEVEL": "loud"])
     }
   }
 }
@@ -109,9 +109,9 @@ let logger = Logger(label: "demo-tests")
   @Test func defaultSearchPaths() {
     #expect(
       AppConfig.defaultSearchPaths(home: "/Users/me") == [
-        ".", "/Users/me/.config/demo", "/etc/demo",
+        ".", "/Users/me/.config/sc", "/etc/sc",
       ])
-    #expect(AppConfig.defaultSearchPaths(home: nil) == [".", "/etc/demo"])
+    #expect(AppConfig.defaultSearchPaths(home: nil) == [".", "/etc/sc"])
   }
 }
 
@@ -131,13 +131,13 @@ let logger = Logger(label: "demo-tests")
 
   @Test func outOfRangePortFails() async throws {
     await #expect(throws: ConfigError.portOutOfRange(70000)) {
-      try await self.load(environment: ["DEMO_SERVER_PORT": "70000"])
+      try await self.load(environment: ["SC_SERVER_PORT": "70000"])
     }
   }
 
   @Test func nonIntegerPortFails() async throws {
     await #expect(throws: (any Error).self) {
-      try await self.load(environment: ["DEMO_SERVER_PORT": "abc"])
+      try await self.load(environment: ["SC_SERVER_PORT": "abc"])
     }
   }
 }

@@ -10,7 +10,7 @@ class TempDirectoryFixture {
 
   init() throws {
     let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("demo-tests-\(UUID().uuidString)")
+      .appendingPathComponent("sc-tests-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     directory = FilePath(url.path)
   }
