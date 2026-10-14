@@ -33,7 +33,9 @@ class TempDirectoryFixture {
   func file(_ name: FilePath, _ contents: String) throws -> FilePath {
     let path = directory.pushing(name)
     try FileManager.default.createDirectory(
-      atPath: path.removingLastComponent().string, withIntermediateDirectories: true)
+      atPath: path.removingLastComponent().string,
+      withIntermediateDirectories: true,
+    )
     try contents.write(toFile: path.string, atomically: true, encoding: .utf8)
     return path
   }
@@ -43,7 +45,7 @@ class TempDirectoryFixture {
     flags: [AbsoluteConfigKey: ConfigValue] = [:],
     environment: [String: String] = [:],
     file: FilePath? = nil,
-    searchPaths: [FilePath] = []
+    searchPaths: [FilePath] = [],
   ) async throws -> AppConfig {
     try await AppConfig.load(
       flags: flags,

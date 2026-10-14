@@ -40,5 +40,5 @@ let package = Package(
       path: "Tests",
       swiftSettings: settings,
     ),
-  ]
+  ],
 )

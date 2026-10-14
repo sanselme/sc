@@ -18,14 +18,14 @@ struct Entrypoint: AsyncParsableCommand {
 
   @Option(
     name: .shortAndLong,
-    help: "The config file (default: first config.{yaml,yml,json} in ., ~/.config/sc, /etc/sc)"
+    help: "The config file (default: first config.{yaml,yml,json} in ., ~/.config/sc, /etc/sc)",
   )
   var config: String?
 
   @Option(
     help: ArgumentHelp(
       "The log level: \(Logger.Level.allCases.map(\.rawValue).joined(separator: ", ")) (default: info)",
-      valueName: "level"
+      valueName: "level",
     ),
     transform: { value in
       // Case-insensitive, like `SC_LOG_LEVEL` and the config file.
@@ -33,7 +33,7 @@ struct Entrypoint: AsyncParsableCommand {
         throw ValidationError(ConfigError.invalidLogLevel(value).description)
       }
       return level
-    }
+    },
   )
   var logLevel: Logger.Level?
 
